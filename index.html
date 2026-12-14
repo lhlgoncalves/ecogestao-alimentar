@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EcoGestão Alimentar — Campanha de Natal | Banco Alimentar de Viseu</title>
+  <!-- Bibliotecas leves para Exportação Excel (.xlsx) e Gráficos -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --primary: #0f766e;
+      --primary-dark: #115e59;
+      --bg: #f0fdfa;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --danger: #dc2626;
+      --warning: #d97706;
+      --accent: #0284c7;
+      --excel: #15803d;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); line-height: 1.5; padding: 16px; }
+    .container { max-width: 880px; margin: 0 auto; }
+    header {
+      background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+      color: #fff; padding: 22px 20px; border-radius: 14px; text-align: center;
+      margin-bottom: 16px; box-shadow: 0 4px 12px rgba(15, 118, 110, 0.2);
+    }
+    header h1 { font-size: 1.4rem; margin-bottom: 4px; }
+    header p { font-size: 0.9rem; opacity: 0.95; }
+    .badge {
+      display: inline-block; background: rgba(255,255,255,0.2);
+      padding: 4px 12px; border-radius: 999px; font-size: 0.75rem; margin-top: 8px;
+    }
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; }
+    @media (max-width: 720px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 440px) { .stats { grid-template-columns: 1fr; } }
+    .stat-box {
+      background: var(--card); padding: 15px; border-radius: 12px; text-align: center;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.05); border-top: 4px solid var(--primary);
+    }
+    .stat-box strong { display: block; font-size: 1.4rem; color: var(--primary-dark); }
+    .stat-box span { font-size: 0.78rem; color: var(--muted); }
+    .card {
+      background: var(--card); border-radius: 14px; padding: 20px;
+      margin-bottom: 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+    }
+    .card-header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 12px; flex-wrap: wrap; gap: 8px;
+    }
+    .btn-group { display: flex; gap: 8px; flex-wrap: wrap; }
+    h2 { font-size: 1.08rem; color: var(--primary-dark); }
+    .grid-form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 520px) { .grid-form { grid-template-columns: 1fr; } }
+    .form-group { margin-bottom: 10px; }
+    label { display: block; font-size: 0.84rem; font-weight: 600; margin-bottom: 4px; }
+    input, select {
+      width: 100%; padding: 9px 11px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.94rem;
+    }
+    button.btn-primary {
+      width: 100%; background: var(--primary); color: #fff; border: none;
+      padding: 11px; border-radius: 8px; font-size: 0.95rem; font-weight: 600; cursor: pointer; margin-top: 4px;
+    }
+    button.btn-primary:hover { background: var(--primary-dark); }
+    button.btn-excel {
+      background: var(--excel); color: #fff; border: none; padding: 8px 13px;
+      border-radius: 8px; font-size: 0.82rem; font-weight: 600; cursor: pointer;
+    }
+    button.btn-excel:hover { opacity: 0.9; }
+    button.btn-pdf {
+      background: var(--accent); color: #fff; border: none; padding: 8px 13px;
+      border-radius: 8px; font-size: 0.82rem; font-weight: 600; cursor: pointer;
+    }
+    button.btn-pdf:hover { opacity: 0.9; }
+    .chart-container { position: relative; height: 240px; width: 100%; margin-top: 8px; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 0.86rem; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid #e2e8f0; }
+    th { background: #f8fafc; color: var(--muted); font-weight: 600; }
+    .tag-alerta {
+      display: inline-block; background: #fef3c7; color: var(--warning);
+      padding: 2px 7px; border-radius: 6px; font-size: 0.75rem; font-weight: 700;
+    }
+    .tag-ok {
+      display: inline-block; background: #d1fae5; color: var(--primary-dark);
+      padding: 2px 7px; border-radius: 6px; font-size: 0.75rem; font-weight: 700;
+    }
+    .btn-del {
+      background: #fee2e2; color: var(--danger); border: none; padding: 5px 9px;
+      border-radius: 6px; cursor: pointer; font-size: 0.8rem; font-weight: 600;
+    }
+    footer { text-align: center; font-size: 0.8rem; color: var(--muted); padding: 10px 0; }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #fff; padding: 0; }
+      .card { box-shadow: none; border: 1px solid #e2e8f0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>♻️ EcoGestão Alimentar — Campanha Cabazes de Natal</h1>
+      <p>Apoio Digital ao Voluntariado e Triagem • Banco Alimentar Contra a Fome (Viseu)</p>
+      <span class="badge">Agenda 2030 ONU • ODS 12 (Meta 12.3 — Redução do Desperdício) & ODS 2</span>
+    </header>
+
+    <div class="stats">
+      <div class="stat-box">
+        <strong id="totalLotes">0</strong>
+        <span>Lotes Registados</span>
+      </div>
+      <div class="stat-box">
+        <strong id="totalPeso">0.0 kg</strong>
+        <span>Alimentos Arrecadados</span>
+      </div>
+      <div class="stat-box">
+        <strong id="totalCabazes">0</strong>
+        <span>Cabazes de Natal (~15 kg/un.)</span>
+      </div>
+      <div class="stat-box">
+        <strong id="totalUrgente">0</strong>
+        <span>Lotes Saída Prioritária</span>
+      </div>
+    </div>
+
+    <section class="card no-print">
+      <h2>➕ Registar Lote Arrecadado na Campanha</h2>
+      <div class="form-group">
+        <label for="nomeItem">Alimento / Produto:</label>
+        <input type="text" id="nomeItem" placeholder="Ex.: Arroz Carolino 1kg, Leite UHT, Azeite, Conservas..." />
+      </div>
+      <div class="grid-form">
+        <div class="form-group">
+          <label for="categoria">Categoria:</label>
+          <select id="categoria">
+            <option value="Cereais e Massas">Cereais e Massas</option>
+            <option value="Lacticínios e Bebidas">Lacticínios e Bebidas</option>
+            <option value="Enlatados e Conservas">Enlatados e Conservas</option>
+            <option value="Azeite, Óleos e Mercearia">Azeite, Óleos e Mercearia</option>
+            <option value="Hortícolas e Frescos">Hortícolas e Frescos</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="pesoTotal">Peso Total do Lote (kg):</label>
+          <input type="number" id="pesoTotal" step="0.5" min="0.5" value="10.0" />
+        </div>
+      </div>
+      <div class="grid-form">
+        <div class="form-group">
+          <label for="validade">Data de Validade:</label>
+          <input type="date" id="validade" />
+        </div>
+        <div class="form-group">
+          <label for="prioridade">Prioridade de Montagem (FEFO):</label>
+          <select id="prioridade">
+            <option value="Normal">Normal (Prazo Alargado)</option>
+            <option value="Prioritário">Prioritário (Validade Próxima)</option>
+          </select>
+        </div>
+      </div>
+      <button class="btn-primary" onclick="adicionarItem()">Registar Lote na Campanha</button>
+    </section>
+
+    <section class="card">
+      <div class="card-header">
+        <h2>📊 Distribuição de Alimentos por Categoria (kg)</h2>
+        <div class="btn-group no-print">
+          <button class="btn-excel" onclick="exportarExcel()">📗 Exportar Planilha Excel (.xlsx)</button>
+          <button class="btn-pdf" onclick="window.print()">🖨️ Imprimir Ficha / PDF</button>
+        </div>
+      </div>
+      <div class="chart-container">
+        <canvas id="graficoCategorias"></canvas>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-header">
+        <h2>📋 Ficha de Inventário para Cabazes de Natal</h2>
+      </div>
+      <div class="form-group no-print">
+        <input type="text" id="filtroBusca" onkeyup="renderizar()" placeholder="🔍 Filtrar por alimento, categoria ou prioridade..." />
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Alimento</th>
+              <th>Categoria</th>
+              <th>Validade</th>
+              <th>Peso (kg)</th>
+              <th>Prioridade</th>
+              <th class="no-print">Ação</th>
+            </tr>
+          </thead>
+          <tbody id="tabelaItens"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer>
+      Atividade Extensionista V — Engenharia de Software • Gran Faculdade<br />
+      Apoio Tecnológico Voluntário ao Banco Alimentar de Viseu • ODS 12.3 (Agenda 2030 ONU)
+    </footer>
+  </div>
+
+  <script>
+    const dataPadrao = new Date();
+    dataPadrao.setDate(dataPadrao.getDate() + 45);
+    document.getElementById('validade').value = dataPadrao.toISOString().split('T')[0];
+
+    let inventario = JSON.parse(localStorage.getItem('ecogestao_ba_natal_2026')) || [
+      { id: 1, nome: 'Arroz Agulha e Carolino (1kg)', categoria: 'Cereais e Massas', validade: '2027-08-20', peso: 65.0, prioridade: 'Normal' },
+      { id: 2, nome: 'Leite Meio-Gordo UHT (1L)', categoria: 'Lacticínios e Bebidas', validade: '2027-01-15', peso: 48.0, prioridade: 'Prioritário' },
+      { id: 3, nome: 'Conservas de Atum e Salsichas', categoria: 'Enlatados e Conservas', validade: '2028-03-10', peso: 32.0, prioridade: 'Normal' },
+      { id: 4, nome: 'Azeite, Óleo Alimentar e Açúcar', categoria: 'Azeite, Óleos e Mercearia', validade: '2027-05-12', peso: 25.0, prioridade: 'Normal' },
+      { id: 5, nome: 'Cabaz Hortícolas e Fruta da Época', categoria: 'Hortícolas e Frescos', validade: '2026-12-20', peso: 20.0, prioridade: 'Prioritário' }
+    ];
+
+    let chartInstance = null;
+
+    function atualizarGrafico() {
+      const categorias = [
+        'Cereais e Massas',
+        'Lacticínios e Bebidas',
+        'Enlatados e Conservas',
+        'Azeite, Óleos e Mercearia',
+        'Hortícolas e Frescos'
+      ];
+
+      const totaisPorCategoria = categorias.map((cat) =>
+        inventario
+          .filter((item) => item.categoria === cat)
+          .reduce((acc, item) => acc + item.peso, 0)
+      );
+
+      const ctx = document.getElementById('graficoCategorias').getContext('2d');
+      if (chartInstance) chartInstance.destroy();
+
+      chartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: categorias,
+          datasets: [{
+            label: 'Total Arrecadado (kg)',
+            data: totaisPorCategoria,
+            backgroundColor: ['#0f766e', '#0284c7', '#15803d', '#d97706', '#0d9488'],
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false }
+          },
+          scales: {
+            y: { beginAtZero: true, title: { display: true, text: 'Peso (kg)' } }
+          }
+        }
+      });
+    }
+
+    function renderizar() {
+      const tbody = document.getElementById('tabelaItens');
+      const termo = document.getElementById('filtroBusca').value.toLowerCase();
+      tbody.innerHTML = '';
+
+      let somaPeso = 0;
+      let somaUrgente = 0;
+
+      inventario.forEach((item) => {
+        somaPeso += item.peso;
+        if (item.prioridade === 'Prioritário') somaUrgente++;
+      });
+
+      const filtrados = inventario.filter(
+        (i) =>
+          i.nome.toLowerCase().includes(termo) ||
+          i.categoria.toLowerCase().includes(termo) ||
+          i.prioridade.toLowerCase().includes(termo)
+      );
+
+      filtrados.forEach((item) => {
+        const badge =
+          item.prioridade === 'Prioritário'
+            ? '<span class="tag-alerta">⚠️ Prioritário</span>'
+            : '<span class="tag-ok">✓ Regular</span>';
+
+        tbody.innerHTML += `
+          <tr>
+            <td><strong>${item.nome}</strong></td>
+            <td>${item.categoria}</td>
+            <td>${item.validade}</td>
+            <td>${item.peso.toFixed(1)} kg</td>
+            <td>${badge}</td>
+            <td class="no-print"><button class="btn-del" onclick="removerItem(${item.id})">Alocar Cabaz</button></td>
+          </tr>
+        `;
+      });
+
+      const cabazesEstimados = Math.floor(somaPeso / 15);
+      document.getElementById('totalLotes').innerText = inventario.length;
+      document.getElementById('totalPeso').innerText = somaPeso.toFixed(1) + ' kg';
+      document.getElementById('totalCabazes').innerText = cabazesEstimados;
+      document.getElementById('totalUrgente').innerText = somaUrgente;
+
+      localStorage.setItem('ecogestao_ba_natal_2026', JSON.stringify(inventario));
+      atualizarGrafico();
+    }
+
+    function adicionarItem() {
+      const nome = document.getElementById('nomeItem').value.trim();
+      const categoria = document.getElementById('categoria').value;
+      const peso = parseFloat(document.getElementById('pesoTotal').value) || 0;
+      const validade = document.getElementById('validade').value;
+      const prioridade = document.getElementById('prioridade').value;
+
+      if (!nome || peso <= 0 || !validade) {
+        alert('Por favor, preencha todos os campos corretamente.');
+        return;
+      }
+
+      inventario.unshift({ id: Date.now(), nome, categoria, validade, peso, prioridade });
+      document.getElementById('nomeItem').value = '';
+      renderizar();
+    }
+
+    function removerItem(id) {
+      inventario = inventario.filter((i) => i.id !== id);
+      renderizar();
+    }
+
+    function exportarExcel() {
+      if (typeof XLSX === 'undefined') {
+        alert('Biblioteca Excel a carregar. Tente novamente dentro de instantes.');
+        return;
+      }
+
+      const dadosDetalhados = inventario.map((item) => ({
+        'Alimento / Produto': item.nome,
+        'Categoria': item.categoria,
+        'Data de Validade': item.validade,
+        'Peso Total (kg)': item.peso,
+        'Prioridade FEFO': item.prioridade
+      }));
+
+      const totalKg = inventario.reduce((acc, i) => acc + i.peso, 0);
+      const resumoGeral = [
+        { 'Indicador da Campanha': 'Instituição Beneficiada', 'Valor': 'Banco Alimentar Contra a Fome — Viseu' },
+        { 'Indicador da Campanha': 'Finalidade', 'Valor': 'Montagem de Cabazes de Natal (Cestas Básicas)' },
+        { 'Indicador da Campanha': 'Total de Lotes Registados', 'Valor': inventario.length },
+        { 'Indicador da Campanha': 'Peso Total Arrecadado (kg)', 'Valor': totalKg },
+        { 'Indicador da Campanha': 'Estimativa de Cabazes Familiares (~15 kg)', 'Valor': Math.floor(totalKg / 15) },
+        { 'Indicador da Campanha': 'Data de Emissão da Ficha', 'Valor': new Date().toLocaleDateString('pt-PT') }
+      ];
+
+      const wb = XLSX.utils.book_new();
+      const ws1 = XLSX.utils.json_to_sheet(dadosDetalhados);
+      const ws2 = XLSX.utils.json_to_sheet(resumoGeral);
+
+      XLSX.utils.book_append_sheet(wb, ws1, 'Inventário Campanha');
+      XLSX.utils.book_append_sheet(wb, ws2, 'Resumo Validação');
+
+      XLSX.writeFile(wb, 'Ficha_Campanha_Natal_Banco_Alimentar_Viseu.xlsx');
+    }
+
+    renderizar();
+  </script>
+</body>
+</html>

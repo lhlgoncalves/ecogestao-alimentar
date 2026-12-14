@@ -4,7 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>EcoGestão Alimentar — Campanha de Natal | Banco Alimentar de Viseu</title>
-  <!-- Bibliotecas leves para Exportação Excel (.xlsx) e Gráficos -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <style>
@@ -33,6 +32,10 @@
     .badge {
       display: inline-block; background: rgba(255,255,255,0.2);
       padding: 4px 12px; border-radius: 999px; font-size: 0.75rem; margin-top: 8px;
+    }
+    .sync-status {
+      font-size: 0.78rem; margin-top: 8px; font-weight: 600;
+      background: rgba(0,0,0,0.2); display: inline-block; padding: 3px 10px; border-radius: 6px;
     }
     .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; }
     @media (max-width: 720px) { .stats { grid-template-columns: repeat(2, 1fr); } }
@@ -69,12 +72,10 @@
       background: var(--excel); color: #fff; border: none; padding: 8px 13px;
       border-radius: 8px; font-size: 0.82rem; font-weight: 600; cursor: pointer;
     }
-    button.btn-excel:hover { opacity: 0.9; }
     button.btn-pdf {
       background: var(--accent); color: #fff; border: none; padding: 8px 13px;
       border-radius: 8px; font-size: 0.82rem; font-weight: 600; cursor: pointer;
     }
-    button.btn-pdf:hover { opacity: 0.9; }
     .chart-container { position: relative; height: 240px; width: 100%; margin-top: 8px; }
     .table-wrap { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 0.86rem; }
@@ -93,12 +94,10 @@
       background: #e0f2fe; color: var(--accent); border: none; padding: 5px 9px;
       border-radius: 6px; cursor: pointer; font-size: 0.8rem; font-weight: 600;
     }
-    .btn-edit:hover { background: #bae6fd; }
     .btn-del {
       background: #fee2e2; color: var(--danger); border: none; padding: 5px 9px;
       border-radius: 6px; cursor: pointer; font-size: 0.8rem; font-weight: 600;
     }
-    .btn-del:hover { background: #fecaca; }
     footer { text-align: center; font-size: 0.8rem; color: var(--muted); padding: 10px 0; }
     @media print {
       .no-print { display: none !important; }
@@ -112,7 +111,8 @@
     <header>
       <h1>♻️ EcoGestão Alimentar — Campanha Cabazes de Natal</h1>
       <p>Apoio Digital ao Voluntariado e Triagem • Banco Alimentar Contra a Fome (Viseu)</p>
-      <span class="badge">Agenda 2030 ONU • ODS 12 (Meta 12.3 — Redução do Desperdício) & ODS 2</span>
+      <span class="badge">Agenda 2030 ONU • ODS 12 (Meta 12.3 — Redução do Desperdício) & ODS 2</span><br />
+      <span id="statusNuvem" class="sync-status">🔄 A ligar à base de dados partilhada...</span>
     </header>
 
     <div class="stats">
@@ -215,102 +215,111 @@
     </footer>
   </div>
 
-  <script>
+  <!-- Firebase SDK para sincronização em tempo real entre todos os dispositivos -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getDatabase, ref, onValue, set, push, update } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+    // COLE AQUI A URL DO SEU FIREBASE REALTIME DATABASE:
+    const FIREBASE_DB_URL = "https://SEU-PROJETO-default-rtdb.europe-west1.firebasedatabase.app";
+
+    const app = initializeApp({ databaseURL: FIREBASE_DB_URL });
+    const db = getDatabase(app);
+    const lotesRef = ref(db, "campanha_natal_2026/lotes");
+
     const dataPadrao = new Date();
     dataPadrao.setDate(dataPadrao.getDate() + 45);
-    document.getElementById('validade').value = dataPadrao.toISOString().split('T')[0];
+    document.getElementById("validade").value = dataPadrao.toISOString().split("T")[0];
 
-    // Formata qualquer data ISO (YYYY-MM-DD) para DD/MM/YY
+    let historicoCompleto = [];
+    let chartInstance = null;
+
     function formatarDataCurta(dataStr) {
-      if (!dataStr) return '';
+      if (!dataStr) return "";
       if (/^\d{2}\/\d{2}\/\d{2}$/.test(dataStr)) return dataStr;
-      const partes = dataStr.split('-');
+      const partes = dataStr.split("-");
       if (partes.length === 3) {
-        const anoCurto = partes[0].slice(-2);
-        return `${partes[2]}/${partes[1]}/${anoCurto}`;
+        return `${partes[2]}/${partes[1]}/${partes[0].slice(-2)}`;
       }
       return dataStr;
     }
 
-    // Formata a data atual em DD/MM/YY
     function dataHojeCurta() {
       const hoje = new Date();
-      const dd = String(hoje.getDate()).padStart(2, '0');
-      const mm = String(hoje.getMonth() + 1).padStart(2, '0');
-      const yy = String(hoje.getFullYear()).slice(-2);
-      return `${dd}/${mm}/${yy}`;
+      return `${String(hoje.getDate()).padStart(2, "0")}/${String(hoje.getMonth() + 1).padStart(2, "0")}/${String(hoje.getFullYear()).slice(-2)}`;
     }
-
-    const dadosIniciais = [
-      { id: 1, nome: 'Arroz Agulha e Carolino (1kg)', categoria: 'Cereais e Massas', validade: '20/08/27', peso: 65.0, prioridade: 'Normal', statusAuditoria: 'Ativo (Original)', excluido: false },
-      { id: 2, nome: 'Leite Meio-Gordo UHT (1L)', categoria: 'Lacticínios e Bebidas', validade: '15/01/27', peso: 48.0, prioridade: 'Prioritário', statusAuditoria: 'Ativo (Original)', excluido: false },
-      { id: 3, nome: 'Conservas de Atum e Salsichas', categoria: 'Enlatados e Conservas', validade: '10/03/28', peso: 32.0, prioridade: 'Normal', statusAuditoria: 'Ativo (Original)', excluido: false },
-      { id: 4, nome: 'Azeite, Óleo Alimentar e Açúcar', categoria: 'Azeite, Óleos e Mercearia', validade: '12/05/27', peso: 25.0, prioridade: 'Normal', statusAuditoria: 'Ativo (Original)', excluido: false },
-      { id: 5, nome: 'Cabaz Hortícolas e Fruta da Época', categoria: 'Hortícolas e Frescos', validade: '20/12/26', peso: 20.0, prioridade: 'Prioritário', statusAuditoria: 'Ativo (Original)', excluido: false }
-    ];
-
-    // Mantém todos os registos (inclusive excluídos) para auditoria oculta no Excel
-    let historicoCompleto = JSON.parse(localStorage.getItem('ecogestao_ba_natal_v3')) || dadosIniciais;
-    let chartInstance = null;
 
     function obterAtivos() {
       return historicoCompleto.filter((item) => !item.excluido);
     }
 
+    // Ouve atualizações da nuvem em tempo real para todos os utilizadores
+    onValue(lotesRef, (snapshot) => {
+      const dados = snapshot.val();
+      const statusEl = document.getElementById("statusNuvem");
+      statusEl.innerText = "🟢 Sincronizado em tempo real (Todos os dispositivos)";
+
+      if (!dados) {
+        historicoCompleto = [];
+      } else {
+        historicoCompleto = Object.entries(dados)
+          .map(([firebaseKey, val]) => ({ firebaseKey, ...val }))
+          .reverse();
+      }
+      window.renderizar();
+    }, (error) => {
+      document.getElementById("statusNuvem").innerText = "🔴 Erro de ligação à nuvem (verifique a URL do Firebase)";
+      console.error(error);
+    });
+
     function atualizarGrafico(ativos) {
       const categorias = [
-        'Cereais e Massas',
-        'Lacticínios e Bebidas',
-        'Enlatados e Conservas',
-        'Azeite, Óleos e Mercearia',
-        'Hortícolas e Frescos'
+        "Cereais e Massas",
+        "Lacticínios e Bebidas",
+        "Enlatados e Conservas",
+        "Azeite, Óleos e Mercearia",
+        "Hortícolas e Frescos"
       ];
 
       const totaisPorCategoria = categorias.map((cat) =>
-        ativos
-          .filter((item) => item.categoria === cat)
-          .reduce((acc, item) => acc + item.peso, 0)
+        ativos.filter((item) => item.categoria === cat).reduce((acc, item) => acc + Number(item.peso), 0)
       );
 
-      const ctx = document.getElementById('graficoCategorias').getContext('2d');
+      const ctx = document.getElementById("graficoCategorias").getContext("2d");
       if (chartInstance) chartInstance.destroy();
 
       chartInstance = new Chart(ctx, {
-        type: 'bar',
+        type: "bar",
         data: {
           labels: categorias,
           datasets: [{
-            label: 'Total Arrecadado (kg)',
+            label: "Total Arrecadado (kg)",
             data: totaisPorCategoria,
-            backgroundColor: ['#0f766e', '#0284c7', '#15803d', '#d97706', '#0d9488'],
+            backgroundColor: ["#0f766e", "#0284c7", "#15803d", "#d97706", "#0d9488"],
             borderRadius: 6
           }]
         },
         options: {
           responsive: true,
           maintainAspectRatio: false,
-          plugins: {
-            legend: { display: false }
-          },
-          scales: {
-            y: { beginAtZero: true, title: { display: true, text: 'Quantidade / Peso (kg)' } }
-          }
+          plugins: { legend: { display: false } },
+          scales: { y: { beginAtZero: true, title: { display: true, text: "Quantidade / Peso (kg)" } } }
         }
       });
     }
 
-    function renderizar() {
-      const tbody = document.getElementById('tabelaItens');
-      const termo = document.getElementById('filtroBusca').value.toLowerCase();
-      tbody.innerHTML = '';
+    window.renderizar = function () {
+      const tbody = document.getElementById("tabelaItens");
+      const termo = document.getElementById("filtroBusca").value.toLowerCase();
+      tbody.innerHTML = "";
 
       const ativos = obterAtivos();
       let somaPeso = 0;
       let somaUrgente = 0;
 
       ativos.forEach((item) => {
-        somaPeso += item.peso;
-        if (item.prioridade === 'Prioritário') somaUrgente++;
+        somaPeso += Number(item.peso);
+        if (item.prioridade === "Prioritário") somaUrgente++;
       });
 
       const filtrados = ativos.filter(
@@ -323,148 +332,139 @@
 
       filtrados.forEach((item) => {
         const badge =
-          item.prioridade === 'Prioritário'
+          item.prioridade === "Prioritário"
             ? '<span class="tag-alerta">⚠️ Prioritário</span>'
             : '<span class="tag-ok">✓ Regular</span>';
-
-        const validadeFormatada = formatarDataCurta(item.validade);
 
         tbody.innerHTML += `
           <tr>
             <td><strong>${item.nome}</strong></td>
             <td>${item.categoria}</td>
-            <td>${validadeFormatada}</td>
-            <td>${item.peso.toFixed(1)} kg</td>
+            <td>${formatarDataCurta(item.validade)}</td>
+            <td>${Number(item.peso).toFixed(1)} kg</td>
             <td>${badge}</td>
             <td class="no-print">
               <div class="acoes-cell">
-                <button class="btn-edit" onclick="editarQuantidade(${item.id})">✏️ Editar</button>
-                <button class="btn-del" onclick="excluirItem(${item.id})">🗑️ Excluir</button>
+                <button class="btn-edit" onclick="editarQuantidade('${item.firebaseKey}')">✏️ Editar</button>
+                <button class="btn-del" onclick="excluirItem('${item.firebaseKey}')">🗑️ Excluir</button>
               </div>
             </td>
           </tr>
         `;
       });
 
-      const cabazesEstimados = Math.floor(somaPeso / 15);
-      document.getElementById('totalLotes').innerText = ativos.length;
-      document.getElementById('totalPeso').innerText = somaPeso.toFixed(1) + ' kg';
-      document.getElementById('totalCabazes').innerText = cabazesEstimados;
-      document.getElementById('totalUrgente').innerText = somaUrgente;
+      document.getElementById("totalLotes").innerText = ativos.length;
+      document.getElementById("totalPeso").innerText = somaPeso.toFixed(1) + " kg";
+      document.getElementById("totalCabazes").innerText = Math.floor(somaPeso / 15);
+      document.getElementById("totalUrgente").innerText = somaUrgente;
 
-      localStorage.setItem('ecogestao_ba_natal_v3', JSON.stringify(historicoCompleto));
       atualizarGrafico(ativos);
-    }
+    };
 
-    function adicionarItem() {
-      const nome = document.getElementById('nomeItem').value.trim();
-      const categoria = document.getElementById('categoria').value;
-      const peso = parseFloat(document.getElementById('pesoTotal').value) || 0;
-      const validadeInput = document.getElementById('validade').value;
-      const prioridade = document.getElementById('prioridade').value;
+    window.adicionarItem = async function () {
+      const nome = document.getElementById("nomeItem").value.trim();
+      const categoria = document.getElementById("categoria").value;
+      const peso = parseFloat(document.getElementById("pesoTotal").value) || 0;
+      const validadeInput = document.getElementById("validade").value;
+      const prioridade = document.getElementById("prioridade").value;
 
       if (!nome || peso <= 0 || !validadeInput) {
-        alert('Por favor, preencha todos os campos corretamente.');
+        alert("Por favor, preencha todos os campos corretamente.");
         return;
       }
 
-      const validadeFormatada = formatarDataCurta(validadeInput);
-
-      historicoCompleto.unshift({
-        id: Date.now(),
+      const novoRef = push(lotesRef);
+      await set(novoRef, {
         nome,
         categoria,
-        validade: validadeFormatada,
+        validade: formatarDataCurta(validadeInput),
         peso,
         prioridade,
-        statusAuditoria: 'Ativo (Original)',
+        statusAuditoria: "Ativo (Original)",
         excluido: false
       });
 
-      document.getElementById('nomeItem').value = '';
-      renderizar();
-    }
+      document.getElementById("nomeItem").value = "";
+    };
 
-    function editarQuantidade(id) {
-      const item = historicoCompleto.find((i) => i.id === id && !i.excluido);
+    window.editarQuantidade = async function (firebaseKey) {
+      const item = historicoCompleto.find((i) => i.firebaseKey === firebaseKey && !i.excluido);
       if (!item) return;
 
       const entrada = prompt(
-        `Editar quantidade/peso (kg) de "${item.nome}":\nQuantidade atual: ${item.peso.toFixed(1)} kg`,
+        `Editar quantidade/peso (kg) de "${item.nome}":\nQuantidade atual: ${Number(item.peso).toFixed(1)} kg`,
         item.peso
       );
 
       if (entrada === null) return;
-
-      const novoPeso = parseFloat(entrada.replace(',', '.'));
+      const novoPeso = parseFloat(entrada.replace(",", "."));
       if (isNaN(novoPeso) || novoPeso <= 0) {
-        alert('Insira um valor numérico válido maior que zero.');
+        alert("Insira um valor numérico válido maior que zero.");
         return;
       }
 
-      if (novoPeso !== item.peso) {
-        const pesoAnterior = item.peso.toFixed(1);
+      if (novoPeso !== Number(item.peso)) {
+        const pesoAnterior = Number(item.peso).toFixed(1);
         const pesoAtual = novoPeso.toFixed(1);
-        item.peso = novoPeso;
-        item.statusAuditoria = `Editado (Anterior: ${pesoAnterior} kg -> Atual: ${pesoAtual} kg)`;
-        renderizar();
+        await update(ref(db, `campanha_natal_2026/lotes/${firebaseKey}`), {
+          peso: novoPeso,
+          statusAuditoria: `Editado (Anterior: ${pesoAnterior} kg -> Atual: ${pesoAtual} kg)`
+        });
       }
-    }
+    };
 
-    function excluirItem(id) {
-      const item = historicoCompleto.find((i) => i.id === id && !i.excluido);
+    window.excluirItem = async function (firebaseKey) {
+      const item = historicoCompleto.find((i) => i.firebaseKey === firebaseKey && !i.excluido);
       if (!item) return;
 
-      const confirmar = confirm(`Tem a certeza que deseja excluir "${item.nome}" da ficha?`);
-      if (!confirmar) return;
+      if (!confirm(`Tem a certeza que deseja excluir "${item.nome}" da ficha?`)) return;
 
-      item.excluido = true;
-      item.statusAuditoria = `Excluído (Registo original de ${item.peso.toFixed(1)} kg)`;
-      renderizar();
-    }
+      await update(ref(db, `campanha_natal_2026/lotes/${firebaseKey}`), {
+        excluido: true,
+        statusAuditoria: `Excluído (Registo original de ${Number(item.peso).toFixed(1)} kg)`
+      });
+    };
 
-    function exportarExcel() {
-      if (typeof XLSX === 'undefined') {
-        alert('Biblioteca Excel a carregar. Tente novamente dentro de instantes.');
+    window.exportarExcel = function () {
+      if (typeof XLSX === "undefined") {
+        alert("Biblioteca Excel a carregar. Tente novamente dentro de instantes.");
         return;
       }
 
       const dadosAuditoriaExcel = historicoCompleto.map((item) => ({
-        'Alimento / Produto': item.nome,
-        'Categoria': item.categoria,
-        'Data de Validade': formatarDataCurta(item.validade),
-        'Quantidade / Peso (kg)': item.excluido ? 0 : item.peso,
-        'Prioridade FEFO': item.prioridade,
-        'Registo de Auditoria': item.statusAuditoria
+        "Alimento / Produto": item.nome,
+        "Categoria": item.categoria,
+        "Data de Validade": formatarDataCurta(item.validade),
+        "Quantidade / Peso (kg)": item.excluido ? 0 : Number(item.peso),
+        "Prioridade FEFO": item.prioridade,
+        "Registo de Auditoria": item.statusAuditoria
       }));
 
       const ativos = obterAtivos();
-      const totalKgAtivo = ativos.reduce((acc, i) => acc + i.peso, 0);
-      const totalEditados = historicoCompleto.filter((i) => i.statusAuditoria.startsWith('Editado')).length;
+      const totalKgAtivo = ativos.reduce((acc, i) => acc + Number(i.peso), 0);
+      const totalEditados = historicoCompleto.filter((i) => i.statusAuditoria.startsWith("Editado")).length;
       const totalExcluidos = historicoCompleto.filter((i) => i.excluido).length;
 
       const resumoGeral = [
-        { 'Indicador da Campanha': 'Instituição Beneficiada', 'Valor': 'Banco Alimentar Contra a Fome — Viseu' },
-        { 'Indicador da Campanha': 'Finalidade', 'Valor': 'Montagem de Cabazes de Natal (Cestas Básicas)' },
-        { 'Indicador da Campanha': 'Lotes Ativos Validados', 'Valor': ativos.length },
-        { 'Indicador da Campanha': 'Peso Total Líquido Arrecadado (kg)', 'Valor': totalKgAtivo.toFixed(1) },
-        { 'Indicador da Campanha': 'Estimativa de Cabazes Familiares (~15 kg)', 'Valor': Math.floor(totalKgAtivo / 15) },
-        { 'Indicador da Campanha': 'Lotes Editados (Auditoria)', 'Valor': totalEditados },
-        { 'Indicador da Campanha': 'Lotes Excluídos (Auditoria)', 'Valor': totalExcluidos },
-        { 'Indicador da Campanha': 'Data de Emissão da Ficha', 'Valor': dataHojeCurta() }
+        { "Indicador da Campanha": "Instituição Beneficiada", "Valor": "Banco Alimentar Contra a Fome — Viseu" },
+        { "Indicador da Campanha": "Finalidade", "Valor": "Montagem de Cabazes de Natal (Cestas Básicas)" },
+        { "Indicador da Campanha": "Lotes Ativos Validados", "Valor": ativos.length },
+        { "Indicador da Campanha": "Peso Total Líquido Arrecadado (kg)", "Valor": totalKgAtivo.toFixed(1) },
+        { "Indicador da Campanha": "Estimativa de Cabazes Familiares (~15 kg)", "Valor": Math.floor(totalKgAtivo / 15) },
+        { "Indicador da Campanha": "Lotes Editados (Auditoria)", "Valor": totalEditados },
+        { "Indicador da Campanha": "Lotes Excluídos (Auditoria)", "Valor": totalExcluidos },
+        { "Indicador da Campanha": "Data de Emissão da Ficha", "Valor": dataHojeCurta() }
       ];
 
       const wb = XLSX.utils.book_new();
       const ws1 = XLSX.utils.json_to_sheet(dadosAuditoriaExcel);
       const ws2 = XLSX.utils.json_to_sheet(resumoGeral);
 
-      XLSX.utils.book_append_sheet(wb, ws1, 'Inventário Campanha');
-      XLSX.utils.book_append_sheet(wb, ws2, 'Resumo Validação');
+      XLSX.utils.book_append_sheet(wb, ws1, "Inventário Campanha");
+      XLSX.utils.book_append_sheet(wb, ws2, "Resumo Validação");
 
-      XLSX.writeFile(wb, 'Ficha_Campanha_Natal_Banco_Alimentar_Viseu.xlsx');
-    }
-
-    renderizar();
+      XLSX.writeFile(wb, "Ficha_Campanha_Natal_Banco_Alimentar_Viseu.xlsx");
+    };
   </script>
 </body>
 </html>

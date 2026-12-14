@@ -22,7 +22,7 @@
     }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
     body { background: var(--bg); color: var(--text); line-height: 1.5; padding: 16px; }
-    .container { max-width: 880px; margin: 0 auto; }
+    .container { max-width: 900px; margin: 0 auto; }
     header {
       background: linear-gradient(135deg, var(--primary), var(--primary-dark));
       color: #fff; padding: 22px 20px; border-radius: 14px; text-align: center;
@@ -88,10 +88,17 @@
       display: inline-block; background: #d1fae5; color: var(--primary-dark);
       padding: 2px 7px; border-radius: 6px; font-size: 0.75rem; font-weight: 700;
     }
+    .acoes-cell { display: flex; gap: 6px; flex-wrap: nowrap; }
+    .btn-edit {
+      background: #e0f2fe; color: var(--accent); border: none; padding: 5px 9px;
+      border-radius: 6px; cursor: pointer; font-size: 0.8rem; font-weight: 600;
+    }
+    .btn-edit:hover { background: #bae6fd; }
     .btn-del {
       background: #fee2e2; color: var(--danger); border: none; padding: 5px 9px;
       border-radius: 6px; cursor: pointer; font-size: 0.8rem; font-weight: 600;
     }
+    .btn-del:hover { background: #fecaca; }
     footer { text-align: center; font-size: 0.8rem; color: var(--muted); padding: 10px 0; }
     @media print {
       .no-print { display: none !important; }
@@ -145,7 +152,7 @@
           </select>
         </div>
         <div class="form-group">
-          <label for="pesoTotal">Peso Total do Lote (kg):</label>
+          <label for="pesoTotal">Quantidade / Peso Total do Lote (kg):</label>
           <input type="number" id="pesoTotal" step="0.5" min="0.5" value="10.0" />
         </div>
       </div>
@@ -192,9 +199,9 @@
               <th>Alimento</th>
               <th>Categoria</th>
               <th>Validade</th>
-              <th>Peso (kg)</th>
+              <th>Quantidade (kg)</th>
               <th>Prioridade</th>
-              <th class="no-print">Ação</th>
+              <th class="no-print">Ações</th>
             </tr>
           </thead>
           <tbody id="tabelaItens"></tbody>
@@ -213,17 +220,44 @@
     dataPadrao.setDate(dataPadrao.getDate() + 45);
     document.getElementById('validade').value = dataPadrao.toISOString().split('T')[0];
 
-    let inventario = JSON.parse(localStorage.getItem('ecogestao_ba_natal_2026')) || [
-      { id: 1, nome: 'Arroz Agulha e Carolino (1kg)', categoria: 'Cereais e Massas', validade: '2027-08-20', peso: 65.0, prioridade: 'Normal' },
-      { id: 2, nome: 'Leite Meio-Gordo UHT (1L)', categoria: 'Lacticínios e Bebidas', validade: '2027-01-15', peso: 48.0, prioridade: 'Prioritário' },
-      { id: 3, nome: 'Conservas de Atum e Salsichas', categoria: 'Enlatados e Conservas', validade: '2028-03-10', peso: 32.0, prioridade: 'Normal' },
-      { id: 4, nome: 'Azeite, Óleo Alimentar e Açúcar', categoria: 'Azeite, Óleos e Mercearia', validade: '2027-05-12', peso: 25.0, prioridade: 'Normal' },
-      { id: 5, nome: 'Cabaz Hortícolas e Fruta da Época', categoria: 'Hortícolas e Frescos', validade: '2026-12-20', peso: 20.0, prioridade: 'Prioritário' }
+    // Formata qualquer data ISO (YYYY-MM-DD) para DD/MM/YY
+    function formatarDataCurta(dataStr) {
+      if (!dataStr) return '';
+      if (/^\d{2}\/\d{2}\/\d{2}$/.test(dataStr)) return dataStr;
+      const partes = dataStr.split('-');
+      if (partes.length === 3) {
+        const anoCurto = partes[0].slice(-2);
+        return `${partes[2]}/${partes[1]}/${anoCurto}`;
+      }
+      return dataStr;
+    }
+
+    // Formata a data atual em DD/MM/YY
+    function dataHojeCurta() {
+      const hoje = new Date();
+      const dd = String(hoje.getDate()).padStart(2, '0');
+      const mm = String(hoje.getMonth() + 1).padStart(2, '0');
+      const yy = String(hoje.getFullYear()).slice(-2);
+      return `${dd}/${mm}/${yy}`;
+    }
+
+    const dadosIniciais = [
+      { id: 1, nome: 'Arroz Agulha e Carolino (1kg)', categoria: 'Cereais e Massas', validade: '20/08/27', peso: 65.0, prioridade: 'Normal', statusAuditoria: 'Ativo (Original)', excluido: false },
+      { id: 2, nome: 'Leite Meio-Gordo UHT (1L)', categoria: 'Lacticínios e Bebidas', validade: '15/01/27', peso: 48.0, prioridade: 'Prioritário', statusAuditoria: 'Ativo (Original)', excluido: false },
+      { id: 3, nome: 'Conservas de Atum e Salsichas', categoria: 'Enlatados e Conservas', validade: '10/03/28', peso: 32.0, prioridade: 'Normal', statusAuditoria: 'Ativo (Original)', excluido: false },
+      { id: 4, nome: 'Azeite, Óleo Alimentar e Açúcar', categoria: 'Azeite, Óleos e Mercearia', validade: '12/05/27', peso: 25.0, prioridade: 'Normal', statusAuditoria: 'Ativo (Original)', excluido: false },
+      { id: 5, nome: 'Cabaz Hortícolas e Fruta da Época', categoria: 'Hortícolas e Frescos', validade: '20/12/26', peso: 20.0, prioridade: 'Prioritário', statusAuditoria: 'Ativo (Original)', excluido: false }
     ];
 
+    // Mantém todos os registos (inclusive excluídos) para auditoria oculta no Excel
+    let historicoCompleto = JSON.parse(localStorage.getItem('ecogestao_ba_natal_v3')) || dadosIniciais;
     let chartInstance = null;
 
-    function atualizarGrafico() {
+    function obterAtivos() {
+      return historicoCompleto.filter((item) => !item.excluido);
+    }
+
+    function atualizarGrafico(ativos) {
       const categorias = [
         'Cereais e Massas',
         'Lacticínios e Bebidas',
@@ -233,7 +267,7 @@
       ];
 
       const totaisPorCategoria = categorias.map((cat) =>
-        inventario
+        ativos
           .filter((item) => item.categoria === cat)
           .reduce((acc, item) => acc + item.peso, 0)
       );
@@ -259,7 +293,7 @@
             legend: { display: false }
           },
           scales: {
-            y: { beginAtZero: true, title: { display: true, text: 'Peso (kg)' } }
+            y: { beginAtZero: true, title: { display: true, text: 'Quantidade / Peso (kg)' } }
           }
         }
       });
@@ -270,19 +304,21 @@
       const termo = document.getElementById('filtroBusca').value.toLowerCase();
       tbody.innerHTML = '';
 
+      const ativos = obterAtivos();
       let somaPeso = 0;
       let somaUrgente = 0;
 
-      inventario.forEach((item) => {
+      ativos.forEach((item) => {
         somaPeso += item.peso;
         if (item.prioridade === 'Prioritário') somaUrgente++;
       });
 
-      const filtrados = inventario.filter(
+      const filtrados = ativos.filter(
         (i) =>
           i.nome.toLowerCase().includes(termo) ||
           i.categoria.toLowerCase().includes(termo) ||
-          i.prioridade.toLowerCase().includes(termo)
+          i.prioridade.toLowerCase().includes(termo) ||
+          formatarDataCurta(i.validade).toLowerCase().includes(termo)
       );
 
       filtrados.forEach((item) => {
@@ -291,47 +327,99 @@
             ? '<span class="tag-alerta">⚠️ Prioritário</span>'
             : '<span class="tag-ok">✓ Regular</span>';
 
+        const validadeFormatada = formatarDataCurta(item.validade);
+
         tbody.innerHTML += `
           <tr>
             <td><strong>${item.nome}</strong></td>
             <td>${item.categoria}</td>
-            <td>${item.validade}</td>
+            <td>${validadeFormatada}</td>
             <td>${item.peso.toFixed(1)} kg</td>
             <td>${badge}</td>
-            <td class="no-print"><button class="btn-del" onclick="removerItem(${item.id})">Alocar Cabaz</button></td>
+            <td class="no-print">
+              <div class="acoes-cell">
+                <button class="btn-edit" onclick="editarQuantidade(${item.id})">✏️ Editar</button>
+                <button class="btn-del" onclick="excluirItem(${item.id})">🗑️ Excluir</button>
+              </div>
+            </td>
           </tr>
         `;
       });
 
       const cabazesEstimados = Math.floor(somaPeso / 15);
-      document.getElementById('totalLotes').innerText = inventario.length;
+      document.getElementById('totalLotes').innerText = ativos.length;
       document.getElementById('totalPeso').innerText = somaPeso.toFixed(1) + ' kg';
       document.getElementById('totalCabazes').innerText = cabazesEstimados;
       document.getElementById('totalUrgente').innerText = somaUrgente;
 
-      localStorage.setItem('ecogestao_ba_natal_2026', JSON.stringify(inventario));
-      atualizarGrafico();
+      localStorage.setItem('ecogestao_ba_natal_v3', JSON.stringify(historicoCompleto));
+      atualizarGrafico(ativos);
     }
 
     function adicionarItem() {
       const nome = document.getElementById('nomeItem').value.trim();
       const categoria = document.getElementById('categoria').value;
       const peso = parseFloat(document.getElementById('pesoTotal').value) || 0;
-      const validade = document.getElementById('validade').value;
+      const validadeInput = document.getElementById('validade').value;
       const prioridade = document.getElementById('prioridade').value;
 
-      if (!nome || peso <= 0 || !validade) {
+      if (!nome || peso <= 0 || !validadeInput) {
         alert('Por favor, preencha todos os campos corretamente.');
         return;
       }
 
-      inventario.unshift({ id: Date.now(), nome, categoria, validade, peso, prioridade });
+      const validadeFormatada = formatarDataCurta(validadeInput);
+
+      historicoCompleto.unshift({
+        id: Date.now(),
+        nome,
+        categoria,
+        validade: validadeFormatada,
+        peso,
+        prioridade,
+        statusAuditoria: 'Ativo (Original)',
+        excluido: false
+      });
+
       document.getElementById('nomeItem').value = '';
       renderizar();
     }
 
-    function removerItem(id) {
-      inventario = inventario.filter((i) => i.id !== id);
+    function editarQuantidade(id) {
+      const item = historicoCompleto.find((i) => i.id === id && !i.excluido);
+      if (!item) return;
+
+      const entrada = prompt(
+        `Editar quantidade/peso (kg) de "${item.nome}":\nQuantidade atual: ${item.peso.toFixed(1)} kg`,
+        item.peso
+      );
+
+      if (entrada === null) return;
+
+      const novoPeso = parseFloat(entrada.replace(',', '.'));
+      if (isNaN(novoPeso) || novoPeso <= 0) {
+        alert('Insira um valor numérico válido maior que zero.');
+        return;
+      }
+
+      if (novoPeso !== item.peso) {
+        const pesoAnterior = item.peso.toFixed(1);
+        const pesoAtual = novoPeso.toFixed(1);
+        item.peso = novoPeso;
+        item.statusAuditoria = `Editado (Anterior: ${pesoAnterior} kg -> Atual: ${pesoAtual} kg)`;
+        renderizar();
+      }
+    }
+
+    function excluirItem(id) {
+      const item = historicoCompleto.find((i) => i.id === id && !i.excluido);
+      if (!item) return;
+
+      const confirmar = confirm(`Tem a certeza que deseja excluir "${item.nome}" da ficha?`);
+      if (!confirmar) return;
+
+      item.excluido = true;
+      item.statusAuditoria = `Excluído (Registo original de ${item.peso.toFixed(1)} kg)`;
       renderizar();
     }
 
@@ -341,26 +429,33 @@
         return;
       }
 
-      const dadosDetalhados = inventario.map((item) => ({
+      const dadosAuditoriaExcel = historicoCompleto.map((item) => ({
         'Alimento / Produto': item.nome,
         'Categoria': item.categoria,
-        'Data de Validade': item.validade,
-        'Peso Total (kg)': item.peso,
-        'Prioridade FEFO': item.prioridade
+        'Data de Validade': formatarDataCurta(item.validade),
+        'Quantidade / Peso (kg)': item.excluido ? 0 : item.peso,
+        'Prioridade FEFO': item.prioridade,
+        'Registo de Auditoria': item.statusAuditoria
       }));
 
-      const totalKg = inventario.reduce((acc, i) => acc + i.peso, 0);
+      const ativos = obterAtivos();
+      const totalKgAtivo = ativos.reduce((acc, i) => acc + i.peso, 0);
+      const totalEditados = historicoCompleto.filter((i) => i.statusAuditoria.startsWith('Editado')).length;
+      const totalExcluidos = historicoCompleto.filter((i) => i.excluido).length;
+
       const resumoGeral = [
         { 'Indicador da Campanha': 'Instituição Beneficiada', 'Valor': 'Banco Alimentar Contra a Fome — Viseu' },
         { 'Indicador da Campanha': 'Finalidade', 'Valor': 'Montagem de Cabazes de Natal (Cestas Básicas)' },
-        { 'Indicador da Campanha': 'Total de Lotes Registados', 'Valor': inventario.length },
-        { 'Indicador da Campanha': 'Peso Total Arrecadado (kg)', 'Valor': totalKg },
-        { 'Indicador da Campanha': 'Estimativa de Cabazes Familiares (~15 kg)', 'Valor': Math.floor(totalKg / 15) },
-        { 'Indicador da Campanha': 'Data de Emissão da Ficha', 'Valor': new Date().toLocaleDateString('pt-PT') }
+        { 'Indicador da Campanha': 'Lotes Ativos Validados', 'Valor': ativos.length },
+        { 'Indicador da Campanha': 'Peso Total Líquido Arrecadado (kg)', 'Valor': totalKgAtivo.toFixed(1) },
+        { 'Indicador da Campanha': 'Estimativa de Cabazes Familiares (~15 kg)', 'Valor': Math.floor(totalKgAtivo / 15) },
+        { 'Indicador da Campanha': 'Lotes Editados (Auditoria)', 'Valor': totalEditados },
+        { 'Indicador da Campanha': 'Lotes Excluídos (Auditoria)', 'Valor': totalExcluidos },
+        { 'Indicador da Campanha': 'Data de Emissão da Ficha', 'Valor': dataHojeCurta() }
       ];
 
       const wb = XLSX.utils.book_new();
-      const ws1 = XLSX.utils.json_to_sheet(dadosDetalhados);
+      const ws1 = XLSX.utils.json_to_sheet(dadosAuditoriaExcel);
       const ws2 = XLSX.utils.json_to_sheet(resumoGeral);
 
       XLSX.utils.book_append_sheet(wb, ws1, 'Inventário Campanha');
